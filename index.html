@@ -9,59 +9,126 @@
 body {
   background:#101827;
   color:white;
-  font-family:Arial;
+  font-family:Arial,sans-serif;
   text-align:center;
   padding:25px;
 }
 h1 {color:#38bdf8;}
+.card {
+  background:#1e293b;
+  padding:22px;
+  border-radius:15px;
+  margin:18px auto;
+  max-width:420px;
+}
+#signal {font-size:34px;font-weight:bold;margin:20px;}
 button {
-  padding:18px 30px;
-  margin:15px;
+  padding:15px 25px;
   border:0;
-  border-radius:12px;
-  font-size:20px;
-  font-weight:bold;
-  background:#38bdf8;
+  border-radius:10px;
+  background:#0284c7;
+  color:white;
+  font-size:18px;
 }
-#result {
-  font-size:36px;
-  margin-top:30px;
-  font-weight:bold;
-}
-#info {
-  color:#94a3b8;
-  margin-top:15px;
-}
+.small {color:#94a3b8;font-size:14px;}
 </style>
 </head>
 <body>
 
 <h1>POCKET SIGNAL</h1>
-<h3>1 Minute Signals</h3>
+<p>EUR/USD • 1 MINUTE</p>
 
-<button onclick="signal()">GET SIGNAL</button>
+<div class="card">
+  <p>Current price</p>
+  <h2 id="price">Loading...</h2>
+  <div id="signal">WAIT</div>
+  <p id="reason">Analyzing market...</p>
+  <p class="small" id="updated"></p>
+</div>
 
-<div id="result">WAITING...</div>
-<div id="info">Ready to analyze</div>
+<button onclick="loadData()">UPDATE SIGNAL</button>
+<p class="small">Real market data • Technical analysis • Demo only</p>
 
 <script>
-function signal() {
-  let n = Math.random();
+const API = "https://lucky-thunder-9828.ajagatspanian.workers.dev/eurusd";
 
-  let result = document.getElementById("result");
-  let info = document.getElementById("info");
-
-  if(n > 0.5) {
-    result.innerText = "CALL ↑";
-    result.style.color = "#22c55e";
-  } else {
-    result.innerText = "PUT ↓";
-    result.style.color = "#ef4444";
+function ema(values, period) {
+  const k = 2 / (period + 1);
+  let result = values[0];
+  for (let i = 1; i < values.length; i++) {
+    result = values[i] * k + result * (1-k);
   }
-
-  info.innerText = "Random demo signal • 1 minute";
+  return result;
 }
-</script>
 
+function rsi(values, period=14) {
+  let gains=0, losses=0;
+  for(let i=values.length-period; i<values.length; i++){
+    const change=values[i]-values[i-1];
+    if(change>0) gains+=change;
+    else losses-=change;
+  }
+  if(losses===0) return 100;
+  const rs=(gains/period)/(losses/period);
+  return 100-(100/(1+rs));
+}
+
+async function loadData() {
+  const signal=document.getElementById("signal");
+  const reason=document.getElementById("reason");
+
+  signal.textContent="WAIT";
+  reason.textContent="Analyzing...";
+
+  try {
+    const response=await fetch(API);
+    if(!response.ok) throw new Error("Server error");
+
+    const data=await response.json();
+    if(data.status!=="ok" || !data.values || data.values.length<15)
+      throw new Error("Market data unavailable");
+
+    const candles=data.values.slice().reverse();
+    const closes=candles.map(c=>Number(c.close));
+    const last=closes[closes.length-1];
+    const previous=closes[closes.length-2];
+
+    const fast=ema(closes.slice(-20),5);
+    const slow=ema(closes.slice(-20),13);
+    const strength=rsi(closes);
+
+    document.getElementById("price").textContent=last.toFixed(5);
+
+    let result="WAIT";
+    let explanation="No clear direction. Wait for a better setup.";
+
+    if(fast>slow && last>previous && strength>=50 && strength<68){
+      result="CALL ↑";
+      explanation="Uptrend and positive momentum.";
+    } else if(fast<slow && last<previous && strength<=50 && strength>32){
+      result="PUT ↓";
+      explanation="Downtrend and negative momentum.";
+    }
+
+    signal.textContent=result;
+    signal.style.color=result==="CALL ↑"?"#22c55e":
+                       result==="PUT ↓"?"#ef4444":"#facc15";
+
+    reason.textContent=explanation+
+      " RSI: "+strength.toFixed(1);
+
+    document.getElementById("updated").textContent=
+      "Updated: "+new Date().toLocaleTimeString();
+
+  } catch(error) {
+    signal.textContent="ERROR";
+    reason.textContent="Could not load market data. Try again.";
+    document.getElementById("price").textContent="--";
+  }
+}
+
+loadData();
+setInterval(loadData,60000);
+</script>
 </body>
 </html>
