@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,15 +15,22 @@ body {
 }
 h1 {color:#38bdf8;}
 button {
-  padding:18px;
-  margin:10px;
+  padding:18px 30px;
+  margin:15px;
   border:0;
   border-radius:12px;
   font-size:20px;
+  font-weight:bold;
+  background:#38bdf8;
 }
 #result {
-  font-size:32px;
-  margin-top:25px;
+  font-size:36px;
+  margin-top:30px;
+  font-weight:bold;
+}
+#info {
+  color:#94a3b8;
+  margin-top:15px;
 }
 </style>
 </head>
@@ -34,12 +42,24 @@ button {
 <button onclick="signal()">GET SIGNAL</button>
 
 <div id="result">WAITING...</div>
+<div id="info">Ready to analyze</div>
 
 <script>
 function signal() {
-  let n=Math.random();
-  document.getElementById("result").innerText =
-    n > 0.5 ? "CALL ↑" : "PUT ↓";
+  let n = Math.random();
+
+  let result = document.getElementById("result");
+  let info = document.getElementById("info");
+
+  if(n > 0.5) {
+    result.innerText = "CALL ↑";
+    result.style.color = "#22c55e";
+  } else {
+    result.innerText = "PUT ↓";
+    result.style.color = "#ef4444";
+  }
+
+  info.innerText = "Random demo signal • 1 minute";
 }
 </script>
 
