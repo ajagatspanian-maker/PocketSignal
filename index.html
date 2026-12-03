@@ -4,131 +4,99 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PocketSignal</title>
+<title>PocketSignal Vortex</title>
 <style>
-body {
-  background:#101827;
-  color:white;
-  font-family:Arial,sans-serif;
-  text-align:center;
-  padding:25px;
-}
-h1 {color:#38bdf8;}
-.card {
-  background:#1e293b;
-  padding:22px;
-  border-radius:15px;
-  margin:18px auto;
-  max-width:420px;
-}
-#signal {font-size:34px;font-weight:bold;margin:20px;}
-button {
-  padding:15px 25px;
-  border:0;
-  border-radius:10px;
-  background:#0284c7;
-  color:white;
-  font-size:18px;
-}
-.small {color:#94a3b8;font-size:14px;}
+*{box-sizing:border-box}
+body{background:#101827;color:white;font-family:Arial;text-align:center;padding:20px;margin:0}
+h1{color:#38bdf8;font-size:30px}
+.card{background:#1e293b;border-radius:16px;padding:22px;margin:18px auto;max-width:450px}
+select,button{padding:14px;border:0;border-radius:10px;font-size:17px;margin:8px}
+select{background:#334155;color:white}
+button{background:#0284c7;color:white;font-weight:bold}
+.price{font-size:32px;font-weight:bold;margin:20px}
+.signal{font-size:30px;font-weight:bold;margin:15px}
+.call{color:#22c55e}
+.put{color:#ef4444}
+.wait{color:#facc15}
+.small{color:#94a3b8;font-size:14px}
 </style>
 </head>
 <body>
 
-<h1>POCKET SIGNAL</h1>
-<p>EUR/USD • 1 MINUTE</p>
+<h1>⚡ PocketSignal Vortex</h1>
+<p>REAL MARKET SIGNALS</p>
 
 <div class="card">
-  <p>Current price</p>
-  <h2 id="price">Loading...</h2>
-  <div id="signal">WAIT</div>
-  <p id="reason">Analyzing market...</p>
-  <p class="small" id="updated"></p>
+<h3>Select Currency</h3>
+<select id="symbol">
+<option>EUR/USD</option>
+<option>GBP/USD</option>
+<option>USD/JPY</option>
+<option>AUD/USD</option>
+<option>USD/CHF</option>
+</select>
+
+<div class="price" id="price">Loading...</div>
+<div class="signal wait" id="signal">WAIT</div>
+<p id="message">Connecting...</p>
+<p>RSI: <span id="rsi">--</span></p>
+<p class="small">Updated: <span id="updated">--</span></p>
+
+<button onclick="updateSignal()">UPDATE SIGNAL</button>
 </div>
 
-<button onclick="loadData()">UPDATE SIGNAL</button>
-<p class="small">Real market data • Technical analysis • Demo only</p>
+<div class="card">
+<h3>Market Information</h3>
+<p>Interval: 1 Minute</p>
+<p id="status">Connecting to server...</p>
+</div>
 
 <script>
-const API = "https://lucky-thunder-9828.ajagatspanian.workers.dev/eurusd";
+const API = "https://lucky-thunder-9828.ajagatspanian.workers.dev";
 
-function ema(values, period) {
-  const k = 2 / (period + 1);
-  let result = values[0];
-  for (let i = 1; i < values.length; i++) {
-    result = values[i] * k + result * (1-k);
+async function updateSignal(){
+ const symbol=document.getElementById("symbol").value;
+ const status=document.getElementById("status");
+ status.textContent="Updating...";
+
+ try{
+  const response=await fetch(
+   API+"/api?symbol="+encodeURIComponent(symbol)
+  );
+  const data=await response.json();
+
+  if(!response.ok || data.error){
+   throw new Error(data.error || "Server error");
   }
-  return result;
-}
 
-function rsi(values, period=14) {
-  let gains=0, losses=0;
-  for(let i=values.length-period; i<values.length; i++){
-    const change=values[i]-values[i-1];
-    if(change>0) gains+=change;
-    else losses-=change;
-  }
-  if(losses===0) return 100;
-  const rs=(gains/period)/(losses/period);
-  return 100-(100/(1+rs));
-}
+  document.getElementById("price").textContent=
+   Number(data.price).toFixed(5);
 
-async function loadData() {
   const signal=document.getElementById("signal");
-  const reason=document.getElementById("reason");
+  signal.textContent=data.signal;
+  signal.className="signal "+
+   (data.signal==="CALL"?"call":
+    data.signal==="PUT"?"put":"wait");
 
-  signal.textContent="WAIT";
-  reason.textContent="Analyzing...";
+  document.getElementById("message").textContent=data.message;
+  document.getElementById("rsi").textContent=data.rsi;
+  document.getElementById("updated").textContent=
+   new Date(data.updated).toLocaleTimeString();
 
-  try {
-    const response=await fetch(API);
-    if(!response.ok) throw new Error("Server error");
+  status.textContent="Connected ✓";
 
-    const data=await response.json();
-    if(data.status!=="ok" || !data.values || data.values.length<15)
-      throw new Error("Market data unavailable");
-
-    const candles=data.values.slice().reverse();
-    const closes=candles.map(c=>Number(c.close));
-    const last=closes[closes.length-1];
-    const previous=closes[closes.length-2];
-
-    const fast=ema(closes.slice(-20),5);
-    const slow=ema(closes.slice(-20),13);
-    const strength=rsi(closes);
-
-    document.getElementById("price").textContent=last.toFixed(5);
-
-    let result="WAIT";
-    let explanation="No clear direction. Wait for a better setup.";
-
-    if(fast>slow && last>previous && strength>=50 && strength<68){
-      result="CALL ↑";
-      explanation="Uptrend and positive momentum.";
-    } else if(fast<slow && last<previous && strength<=50 && strength>32){
-      result="PUT ↓";
-      explanation="Downtrend and negative momentum.";
-    }
-
-    signal.textContent=result;
-    signal.style.color=result==="CALL ↑"?"#22c55e":
-                       result==="PUT ↓"?"#ef4444":"#facc15";
-
-    reason.textContent=explanation+
-      " RSI: "+strength.toFixed(1);
-
-    document.getElementById("updated").textContent=
-      "Updated: "+new Date().toLocaleTimeString();
-
-  } catch(error) {
-    signal.textContent="ERROR";
-    reason.textContent="Could not load market data. Try again.";
-    document.getElementById("price").textContent="--";
-  }
+ }catch(error){
+  status.textContent="Error: "+error.message;
+ }
 }
 
-loadData();
-setInterval(loadData,60000);
+document.getElementById("symbol").addEventListener(
+ "change",updateSignal
+);
+
+updateSignal();
+setInterval(updateSignal,60000);
 </script>
+
 </body>
 </html>
